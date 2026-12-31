@@ -26,6 +26,7 @@ The script automatically finds the BARROT filter driver attached to a present US
 - Supports independent SBC, AAC and aptX Classic settings, subject to the AMTU packing rules below.
 - Saves a registry backup of exactly the affected values before applying changes.
 - Uses the existing Windows Bluetooth stack and BARROT driver.
+- Automatically displays messages in Portuguese when the Windows UI language is Portuguese, with English as the fallback for other languages.
 
 The script does **not** install software, replace driver files, flash firmware, download anything, unlock unsupported codecs or require a background application.
 
@@ -82,7 +83,7 @@ The script does not rely on this list. It can also recognize another driver vers
 .\barrot-audio.ps1 -Check
 ```
 
-The script should recognize `AMTU`, `MBP`, the HCI command routine and embedded patch, followed by a message confirming that the static check passed and no settings were changed. Messages in the current script are in Portuguese.
+The script should recognize `AMTU`, `MBP`, the HCI command routine and embedded patch, followed by a message confirming that the static check passed and no settings were changed. Messages are displayed automatically in Portuguese or English according to the Windows display language. No language configuration is required.
 
 #### Step 2 — Apply the suggested experimental settings
 
@@ -184,7 +185,7 @@ Preliminary troubleshooting observations on the headset, before the final script
 
 The AAC captures were not controlled recordings of identical audio content, and their measured payload rates are illustrative, not an objective audio-quality benchmark. The audible reduction in distortion was reported by the project author. The final suggested values (76 / 885 / 885) are registry limits and were verified as written; they are not the negotiated bitpool or bitrate shown in the table.
 
-The following script functions were also tested successfully on the CM748: read-only check, applying all three options, modifying each option separately while preserving the others, creating a backup and restoring previous values. Actual aptX audio playback has **not** been tested; the aptX test confirmed only the registry field and its restoration.
+The following script functions were also tested successfully on the CM748: read-only check, applying all three options, modifying each option separately while preserving the others, creating a backup and restoring previous values. The localized read-only check was also confirmed in both Portuguese and a simulated English UI culture on the same Windows PC. Actual aptX audio playback has **not** been tested; the aptX test confirmed only the registry field and its restoration.
 
 ### Contributing
 
@@ -233,6 +234,7 @@ O script identifica automaticamente o driver de filtro BARROT associado a um ada
 - Permite configurar SBC, AAC e aptX Classic individualmente, respeitando as regras do AMTU explicadas abaixo.
 - Cria um backup dos valores afetados antes de aplicar as alterações.
 - Utiliza a pilha Bluetooth do Windows e o driver BARROT já instalado.
+- Exibe automaticamente as mensagens em português quando esse é o idioma de exibição do Windows, e em inglês para os demais idiomas.
 
 O script **não** instala programas, substitui arquivos de driver, grava firmware, baixa arquivos, desbloqueia codecs sem suporte ou exige um aplicativo em segundo plano.
 
@@ -289,7 +291,7 @@ O script não depende dessa lista. Ele também pode reconhecer outras versões d
 .\barrot-audio.ps1 -Check
 ```
 
-O script deverá reconhecer `AMTU`, `MBP`, a rotina de comando HCI e o patch incorporado, seguido das mensagens de aprovação da verificação estática e de que nenhuma configuração foi alterada.
+O script deverá reconhecer `AMTU`, `MBP`, a rotina de comando HCI e o patch incorporado, seguido das mensagens de aprovação da verificação estática e de que nenhuma configuração foi alterada. As mensagens são exibidas automaticamente em português ou inglês, de acordo com o idioma de exibição do Windows. Não é necessário configurar o idioma.
 
 #### Passo 2 — Aplicar a configuração experimental sugerida
 
@@ -391,7 +393,7 @@ Resultados observados no fone durante a investigação, antes do empacotamento d
 
 As capturas de AAC não foram gravações controladas de trechos idênticos e os bitrates medidos são ilustrativos, não um teste objetivo de qualidade sonora. A redução perceptível das distorções foi relatada pelo autor. Os valores sugeridos no script final (76 / 885 / 885) são limites no Registro e tiveram sua gravação verificada; não são o bitpool ou bitrate negociados da tabela.
 
-Também foram testadas com sucesso as seguintes funções do script no CM748: verificação somente leitura, aplicação dos três parâmetros, alteração de cada opção individualmente sem modificar as demais, criação de backup e restauração dos valores anteriores. A reprodução real de áudio aptX **ainda não foi testada**; o teste de aptX confirmou apenas a alteração do campo no Registro e sua restauração.
+Também foram testadas com sucesso as seguintes funções do script no CM748: verificação somente leitura, aplicação dos três parâmetros, alteração de cada opção individualmente sem modificar as demais, criação de backup e restauração dos valores anteriores. O modo de verificação somente leitura da versão bilíngue também foi confirmado em português e com o idioma de interface inglês simulado no mesmo computador. A reprodução real de áudio aptX **ainda não foi testada**; o teste de aptX confirmou apenas a alteração do campo no Registro e sua restauração.
 
 ### Como contribuir?
 
