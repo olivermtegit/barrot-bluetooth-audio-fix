@@ -8,6 +8,7 @@
     Checks known x64 machine-code signatures, call targets and an embedded patch.
     This is a conservative static check, not a guarantee of hardware compatibility.
     No downloads, driver replacement, or firmware writes are performed.
+    Messages follow the Windows display language: Portuguese or English.
 .EXAMPLE
     .\barrot-audio.ps1 -Check
 .EXAMPLE
@@ -29,18 +30,31 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+
+# Use the Windows display language, not the regional number/date format.
+# Portuguese (any pt locale) is supported; English is the fallback.
+try {
+    $usePortuguese = (Get-UICulture).Name -match '^pt(?:-|$)'
+} catch {
+    $usePortuguese = $false
+}
+
+function Get-LocalizedText([string]$Portuguese, [string]$English) {
+    if ($usePortuguese) { return $Portuguese }
+    return $English
+}
 $setSbc = $PSBoundParameters.ContainsKey('SBC')
 $setAac = $PSBoundParameters.ContainsKey('AAC')
 $setAptX = $PSBoundParameters.ContainsKey('AptX')
-if ($Check -and $Apply) { throw 'Escolha -Check ou -Apply.' }
+if ($Check -and $Apply) { throw (Get-LocalizedText 'Escolha -Check ou -Apply.' 'Choose -Check or -Apply.') }
 if (!$Apply -and ($setSbc -or $setAac -or $setAptX)) {
-    throw 'Use -Apply para solicitar alteracoes.'
+    throw (Get-LocalizedText 'Use -Apply para solicitar alteracoes.' 'Use -Apply to request changes.')
 }
 if ($Apply -and !$setSbc -and !$setAac -and !$setAptX) {
-    throw 'Informe pelo menos um codec: -SBC, -AAC ou -AptX.'
+    throw (Get-LocalizedText 'Informe pelo menos um codec: -SBC, -AAC ou -AptX.' 'Specify at least one codec: -SBC, -AAC or -AptX.')
 }
 if ($setSbc -and $SBC -eq 30) {
-    throw 'MBP 30 e tratado como valor especial pelo driver analisado.'
+    throw (Get-LocalizedText 'MBP 30 e tratado como valor especial pelo driver analisado.' 'MBP 30 is treated as a special value by the examined driver.')
 }
 
 # Find a filter attached to a currently present USB Bluetooth device.
@@ -57,7 +71,7 @@ $found = @(
     }
 )
 if ($found.Count -ne 1) {
-    throw 'Nenhum adaptador BARROT identificado ou mais de um encontrado.'
+    throw (Get-LocalizedText 'Nenhum adaptador BARROT identificado ou mais de um encontrado.' 'No BARROT adapter identified, or more than one found.')
 }
 $driver = $found[0].Driver
 $root = "HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\$driver"
@@ -70,24 +84,24 @@ if ($path -match '^\\SystemRoot\\') {
 } elseif ($path -match '^System32\\') {
     $path = Join-Path $env:SystemRoot $path
 }
-Write-Host "Adaptador: $($found[0].Device)"
+Write-Host (Get-LocalizedText "Adaptador: $($found[0].Device)" "Adapter: $($found[0].Device)")
 Write-Host "Driver: $driver"
-Write-Host "Arquivo: $path"
+Write-Host (Get-LocalizedText "Arquivo: $path" "File: $path")
 
 # Parse the PE image and extract the executable .text section.
 $bytes = [IO.File]::ReadAllBytes($path)
 if ($bytes.Length -lt 64 -or [BitConverter]::ToUInt16($bytes,0) -ne 0x5A4D) {
-    throw 'Arquivo PE invalido.'
+    throw (Get-LocalizedText 'Arquivo PE invalido.' 'Invalid PE file.')
 }
 $pe = [BitConverter]::ToInt32($bytes,60)
-if ($pe -lt 0 -or $pe -gt ($bytes.Length - 24)) { throw 'Cabecalho PE invalido.' }
+if ($pe -lt 0 -or $pe -gt ($bytes.Length - 24)) { throw (Get-LocalizedText 'Cabecalho PE invalido.' 'Invalid PE header.') }
 if ([BitConverter]::ToUInt32($bytes,$pe) -ne 0x4550 -or
     [BitConverter]::ToUInt16($bytes,$pe+4) -ne 0x8664) {
-    throw 'Formato ou arquitetura do driver nao reconhecidos (requer x64).'
+    throw (Get-LocalizedText 'Formato ou arquitetura do driver nao reconhecidos (requer x64).' 'Driver format or architecture not recognized (x64 required).')
 }
 $sections = [BitConverter]::ToUInt16($bytes,$pe+6)
 $table = $pe + 24 + [BitConverter]::ToUInt16($bytes,$pe+20)
-if ($table + 40*$sections -gt $bytes.Length) { throw 'Tabela PE invalida.' }
+if ($table + 40*$sections -gt $bytes.Length) { throw (Get-LocalizedText 'Tabela PE invalida.' 'Invalid PE section table.') }
 $code = $null
 for ($i=0; $i -lt $sections; $i++) {
     $header = $table + 40*$i
@@ -96,13 +110,13 @@ for ($i=0; $i -lt $sections; $i++) {
         $size = [BitConverter]::ToInt32($bytes,$header+16)
         $start = [BitConverter]::ToInt32($bytes,$header+20)
         if ($size -le 0 -or $start -lt 0 -or
-            [long]$start + $size -gt $bytes.Length) { throw 'Secao .text invalida.' }
+            [long]$start + $size -gt $bytes.Length) { throw (Get-LocalizedText 'Secao .text invalida.' 'Invalid .text section.') }
         $code = [byte[]]::new($size)
         [Array]::Copy($bytes,$start,$code,0,$size)
         break
     }
 }
-if (!$code) { throw 'Secao de codigo nao encontrada.' }
+if (!$code) { throw (Get-LocalizedText 'Secao de codigo nao encontrada.' 'Code section not found.') }
 
 # Fingerprints of complete known routines; only reference displacement bytes
 # are normalized. The patch is checked without any normalization.
@@ -127,8 +141,8 @@ function Find-Block {
             }
         )
     } finally { $sha.Dispose() }
-    if ($hits.Count -ne 1) { throw "Rotina $Name nao reconhecida. Nenhuma alteracao realizada." }
-    Write-Host "$Name : assinatura reconhecida" -ForegroundColor Green
+    if ($hits.Count -ne 1) { throw (Get-LocalizedText "Rotina $Name nao reconhecida. Nenhuma alteracao realizada." "Routine $Name not recognized. No changes were made.") }
+    Write-Host (Get-LocalizedText "$Name : assinatura reconhecida" "$Name : signature recognized") -ForegroundColor Green
     return [int]$hits[0]
 }
 $amtu = Find-Block -Data $code -Name 'AMTU' -Prefix '4C8BDC49895B104989731849897B2055' `
@@ -137,22 +151,22 @@ $amtu = Find-Block -Data $code -Name 'AMTU' -Prefix '4C8BDC49895B104989731849897
 $mbp = Find-Block -Data $code -Name 'MBP' -Prefix '4C8BDC49895B104989731849897B2055' `
     -Length 504 -Expected 'DA905A086005CD7668D4EB165174D639D21000C85D19D32F2ABA28873784AB80' `
     -Mask @(29,85,113,122,133,181,187,217,228,234,249,260,283,300,348,354,384,395,401,459,475)
-$hci = Find-Block -Data $code -Name 'Comando HCI' -Prefix '48895C24105556574154415541564157' `
+$hci = Find-Block -Data $code -Name (Get-LocalizedText 'Comando HCI' 'HCI command') -Prefix '48895C24105556574154415541564157' `
     -Length 1199 -Expected '004EA82C8499DE2F5D72219374BE10B1C0410471C977A98876B63A995E0EB0F0' `
     -Mask @(31,52,83,94,111,118,135,141,207,237,254,289,306,374,381,387,472,483,489,500,511,517,535,548,580,596,607,646,706,721,745,770,781,816,840,887,1025,1045,1056,1062,1093,1107,1125,1132,1138,1168)
-$patch = Find-Block -Data $bytes -Name 'Patch de firmware' -Prefix 'B5D9002050494348021A050885F55283' `
+$patch = Find-Block -Data $bytes -Name (Get-LocalizedText 'Patch de firmware' 'Firmware patch') -Prefix 'B5D9002050494348021A050885F55283' `
     -Length 15232 -Expected '46432CA48101BFCE92A45128C49B4AE6727022B56F187AE3C8B097EF7DB55E37'
 
 function Get-RelativeTarget($base,$offset) {
     return ($base + $offset + 4 + [BitConverter]::ToInt32($code,$base+$offset))
 }
 if ((Get-RelativeTarget $amtu 486) -ne $hci -or (Get-RelativeTarget $mbp 459) -ne $hci) {
-    throw 'Destinos HCI nao reconhecidos.'
+    throw (Get-LocalizedText 'Destinos HCI nao reconhecidos.' 'HCI call targets not recognized.')
 }
 $stringOffset = Get-RelativeTarget $amtu 45
 if ($stringOffset -lt 0 -or $stringOffset+8 -gt $code.Length -or
     [Text.Encoding]::Unicode.GetString($code,$stringOffset,8) -ne 'AMTU') {
-    throw 'Referencia AMTU nao reconhecida.'
+    throw (Get-LocalizedText 'Referencia AMTU nao reconhecida.' 'AMTU reference not recognized.')
 }
 $hex = [BitConverter]::ToString($code).Replace('-','')
 $initialized = $false
@@ -164,12 +178,12 @@ foreach ($match in [regex]::Matches($hex,'488BCFE8[0-9A-F]{8}488BCFE8[0-9A-F]{8}
         break
     }
 }
-if (!$initialized) { throw 'Inicializacao dos parametros nao reconhecida.' }
-Write-Host 'Verificacao estatica aprovada!' -ForegroundColor Green
+if (!$initialized) { throw (Get-LocalizedText 'Inicializacao dos parametros nao reconhecida.' 'Parameter initialization not recognized.') }
+Write-Host (Get-LocalizedText 'Verificacao estatica aprovada!' 'Static compatibility check passed!') -ForegroundColor Green
 
 # Stop here unless write mode is explicitly requested.
 if (!$Apply) {
-    Write-Host 'Modo de verificacao. Nenhuma configuracao foi alterada.'
+    Write-Host (Get-LocalizedText 'Modo de verificacao. Nenhuma configuracao foi alterada.' 'Check mode. No settings were changed.')
     return
 }
 
@@ -183,7 +197,7 @@ $filters = (Get-PnpDeviceProperty -InstanceId $device.InstanceId `
 $currentImage = (Get-ItemProperty -LiteralPath $service -Name ImagePath).ImagePath
 if ($filters -notcontains $driver -or $currentImage -ne $image -or
     (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash -ne $referenceHash) {
-    throw 'O driver mudou durante a verificacao. Execute novamente.'
+    throw (Get-LocalizedText 'O driver mudou durante a verificacao. Execute novamente.' 'The driver changed during verification. Run the script again.')
 }
 
 # Prepare exactly the requested changes.
@@ -195,16 +209,16 @@ if ($setSbc) { $changes['MBP'] = $SBC }
 if ($setAac -or $setAptX) {
     if (!$setAac -or !$setAptX) {
         if (!$old -or ($old.GetValueNames() -notcontains 'AMTU')) {
-            throw 'Sem AMTU configurado: informe -AAC e -AptX juntos na primeira alteracao.'
+            throw (Get-LocalizedText 'Sem AMTU configurado: informe -AAC e -AptX juntos na primeira alteracao.' 'No AMTU is configured: specify -AAC and -AptX together for the first change.')
         }
-        if ($old.GetValueKind('AMTU') -ne 'DWord') { throw 'AMTU possui tipo inesperado.' }
+        if ($old.GetValueKind('AMTU') -ne 'DWord') { throw (Get-LocalizedText 'AMTU possui tipo inesperado.' 'AMTU has an unexpected registry value type.') }
         $current = [BitConverter]::ToUInt32(
             [BitConverter]::GetBytes([int]($old.GetValue('AMTU'))),0)
         if (!$setAac) { $AAC = [int]($current -band 65535) }
         if (!$setAptX) { $AptX = [int](($current -shr 16) -band 65535) }
     }
     if ($AAC -lt 400 -or $AAC -gt 885 -or $AptX -lt 400 -or $AptX -gt 885) {
-        throw 'O AMTU atual tem um campo fora do intervalo. Informe -AAC e -AptX juntos.'
+        throw (Get-LocalizedText 'O AMTU atual tem um campo fora do intervalo. Informe -AAC e -AptX juntos.' 'The current AMTU contains a field outside the accepted range. Specify -AAC and -AptX together.')
     }
     $changes['AMTU'] = [int]($AAC + ($AptX * 65536))
 }
@@ -214,7 +228,7 @@ $backup = "$env:USERPROFILE\BARROT-$driver-$(Get-Date -Format yyyyMMdd-HHmmss-ff
 $lines = @('Windows Registry Editor Version 5.00','',"[$regKey]")
 foreach ($name in $changes.Keys) {
     if ($old -and ($old.GetValueNames() -contains $name)) {
-        if ($old.GetValueKind($name) -ne 'DWord') { throw "Tipo inesperado: $name" }
+        if ($old.GetValueKind($name) -ne 'DWord') { throw (Get-LocalizedText "Tipo inesperado: $name" "Unexpected registry value type: $name") }
         $lines += ('"{0}"=dword:{1:x8}' -f $name,$old.GetValue($name))
     } else {
         $lines += ('"{0}"=-' -f $name)
@@ -223,7 +237,7 @@ foreach ($name in $changes.Keys) {
 $lines += ''
 Set-Content -LiteralPath $backup -Value $lines -Encoding Unicode
 Write-Host "Backup: $backup"
-Write-Host "Chave: $regKey"
+Write-Host (Get-LocalizedText "Chave: $regKey" "Registry key: $regKey")
 if ($setSbc) { Write-Host "SBC MBP: $SBC" }
 if ($setAac -or $setAptX) { Write-Host "AAC MTU: $AAC | aptX MTU: $AptX" }
 
@@ -237,13 +251,13 @@ try {
     foreach ($name in $changes.Keys) {
         if ($written.GetValueKind($name) -ne 'DWord' -or
             $written.GetValue($name) -ne $changes[$name]) {
-            throw "Falha na verificacao do valor $name."
+            throw (Get-LocalizedText "Falha na verificacao do valor $name." "Failed to verify the value $name.")
         }
     }
 } catch {
     reg.exe import $backup
-    if ($LASTEXITCODE -ne 0) { throw "Falha na restauracao. Use o backup: $backup" }
-    throw 'Falha ao aplicar. Valores anteriores restaurados.'
+    if ($LASTEXITCODE -ne 0) { throw (Get-LocalizedText "Falha na restauracao. Use o backup: $backup" "Restoration failed. Use the backup: $backup") }
+    throw (Get-LocalizedText 'Falha ao aplicar. Valores anteriores restaurados.' 'Failed to apply settings. Previous values restored.')
 }
-Write-Host 'Configuracoes aplicadas! Retire e reconecte o adaptador USB.' -ForegroundColor Green
+Write-Host (Get-LocalizedText 'Configuracoes aplicadas! Retire e reconecte o adaptador USB.' 'Settings applied! Unplug and reconnect the USB adapter.') -ForegroundColor Green
 Get-ItemProperty -Path $key | Select-Object MBP,AMTU
