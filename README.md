@@ -61,7 +61,7 @@ The script does not rely on this list. It can also recognize another driver vers
 
 ### Quick start
 
-1. Download `barrot-audio.ps1` from the [latest release](https://github.com/matheussantosdsgn/barrot-bluetooth-audio-fix/releases/latest) (under **Assets**). The [source code](./barrot-audio.ps1) is also available in the repository. Open and review the downloaded plain-text script before running it.
+1. Download `barrot-audio.ps1` from the [latest release](https://github.com/olivermtegit/barrot-bluetooth-audio-fix/releases/latest) (under **Assets**). The [source code](./barrot-audio.ps1) is also available in the repository. Open and review the downloaded plain-text script before running it.
 2. Open **Windows PowerShell as administrator**, then change to the folder where you saved it. For example:
 
    ```powershell
@@ -362,7 +362,7 @@ O script não depende dessa lista. Ele também pode reconhecer outras versões d
 
 ### Como utilizar
 
-1. Baixe o arquivo `barrot-audio.ps1` da [release mais recente](https://github.com/matheussantosdsgn/barrot-bluetooth-audio-fix/releases/latest) (em **Assets**). O [código-fonte](./barrot-audio.ps1) também está disponível no repositório. Abra e confira o script baixado em texto antes de executá-lo.
+1. Baixe o arquivo `barrot-audio.ps1` da [release mais recente](https://github.com/olivermtegit/barrot-bluetooth-audio-fix/releases/latest) (em **Assets**). O [código-fonte](./barrot-audio.ps1) também está disponível no repositório. Abra e confira o script baixado em texto antes de executá-lo.
 2. Abra o **Windows PowerShell como administrador** e navegue até a pasta em que salvou o arquivo. Por exemplo:
 
    ```powershell
