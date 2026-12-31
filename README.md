@@ -61,7 +61,7 @@ The script does not rely on this list. It can also recognize another driver vers
 
 ### Quick start
 
-1. Download [barrot-audio.ps1](./barrot-audio.ps1) from this repository. Open and review the plain-text script before running it.
+1. Download `barrot-audio.ps1` from the [latest release](https://github.com/matheussantosdsgn/barrot-bluetooth-audio-fix/releases/latest) (under **Assets**). The [source code](./barrot-audio.ps1) is also available in the repository. Open and review the downloaded plain-text script before running it.
 2. Open **Windows PowerShell as administrator**, then change to the folder where you saved it. For example:
 
    ```powershell
@@ -163,6 +163,99 @@ reg.exe import "C:\path\to\your\BARROT-backup.reg"
 Replace the example path with the *exact* path printed by the script. Reconnect the adapter after restoring.
 
 Each backup restores only the values affected by that particular run, including deleting values that did not exist before. To undo a series of selective changes, restore the relevant backups in reverse chronological order, or restore a backup that includes all affected settings.
+
+### Manual alternative (advanced users)
+
+<details>
+<summary>Show manual PowerShell instructions — no script download required</summary>
+
+The script is the recommended method. The manual commands below do **not** verify binary signatures, validate entered values or automatically back up only the affected values. They are based on the changes investigated on the UGREEN CM748 with `brbtusb_54.sys` (driver package 17.55.6.566), Windows 11 x64 and Windows PowerShell 5.1. A matching driver name alone is not proof of compatibility. Do not use the manual method to bypass a failed script compatibility check.
+
+Open **Windows PowerShell as administrator**, with only one BARROT USB Bluetooth adapter connected. Keep the same PowerShell window open throughout.
+
+**1. Identify the adapter and driver (read-only).**
+
+```powershell
+Get-PnpDevice -Class Bluetooth -PresentOnly |
+    Where-Object InstanceId -like 'USB\*' |
+    ForEach-Object {
+        Get-PnpDeviceProperty -InstanceId $_.InstanceId -KeyName 'DEVPKEY_Device_LowerFilters'
+    } | Select-Object InstanceId, Data
+```
+
+Find your adapter's USB ID in `InstanceId` and its lower filter driver in `Data`. The examined driver names are `brbtusb`, `brbtusb_54` and `brbtusb_60` (see the compatibility table).
+
+Check the BARROT driver package version in Device Manager (Driver tab, if it displays BARROT), or use `pnputil /enum-drivers` to inspect installed driver packages. The latter can list multiple versions, so it does not by itself prove which one is in use. If you cannot confirm the exact tested configuration, use the script instead.
+
+**2. Inspect and back up the registry before editing.**
+
+```powershell
+$k = 'HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\brbtusb_54\Parameters'
+reg.exe query $k
+$backup = "$env:USERPROFILE\BARROT-manual-$(Get-Date -Format yyyyMMdd-HHmmss-fff).reg"
+reg.exe export $k $backup
+$backup
+```
+
+Record the original MBP and AMTU values, their types (`REG_DWORD` if present), and which values are absent. Keep the backup file and its exact path. If the key does not exist, the backup fails, or an existing value has an unexpected type, **stop** and use the script instead. Do not proceed without a successful backup. Unlike the script's backup, this export includes the entire Parameters key.
+
+**3. Customize and apply the desired limits.**
+
+Change the numbers below if desired. Use the ranges in the table above: SBC 2–76 (except 30), AAC and aptX Classic 400–885 bytes each. They are experimental limits, not guaranteed bitrates.
+
+```powershell
+$SBC = 76
+$AAC = 885
+$AptX = 885
+```
+
+Run only the line(s) for the settings you intend to change:
+
+```powershell
+reg.exe add $k /v MBP /t REG_DWORD /d $SBC /f
+reg.exe add $k /v AMTU /t REG_DWORD /d ($AAC + ($AptX * 65536)) /f
+```
+
+The first line affects only SBC. The second writes **both** AAC and aptX Classic limits. To change only one of those codecs, first read an existing `REG_DWORD` AMTU and decode both fields:
+
+```powershell
+$current = [BitConverter]::ToUInt32([BitConverter]::GetBytes([int](Get-ItemPropertyValue -LiteralPath "Registry::$k" -Name AMTU)), 0)
+$AAC = [int]($current -band 65535)
+$AptX = [int](($current -shr 16) -band 65535)
+"AAC: $AAC bytes; aptX: $AptX bytes"
+```
+
+Change only the desired variable and run the AMTU line again, preserving the other field. If AMTU is absent or either field is outside the stated range, specify both values explicitly or use the script.
+
+Check that each executed command succeeded, then inspect the stored values again:
+
+```powershell
+reg.exe query $k
+```
+
+Unplug and reconnect the USB adapter and test audio. If a write fails or playback becomes unstable, restore your backup.
+
+**4. Restore the original settings if necessary.**
+
+In the same PowerShell session:
+
+```powershell
+reg.exe import $backup
+```
+
+If you closed PowerShell, replace `$backup` with the exact quoted path to your saved backup. Importing a `.reg` export restores previously existing values but does **not** remove newly created values. Only if a value was absent before your changes and you created it, remove that specific value:
+
+```powershell
+# Run the applicable line only if that value was originally absent.
+# reg.exe delete $k /v MBP /f
+# reg.exe delete $k /v AMTU /f
+```
+
+Remove the leading `#` only from the applicable line. If you reopened PowerShell, first set `$k` to the same registry path from step 2. Do not delete the entire key. Because a manual export covers the whole key, importing it may also restore unrelated values changed since the backup was created. Avoid such intervening changes.
+
+Confirm the original values (or their absence) with `reg.exe query $k` and reconnect the adapter. The script is preferable when fine-grained backups and independent codec changes are needed.
+
+</details>
 
 ### Test results
 
@@ -269,7 +362,7 @@ O script não depende dessa lista. Ele também pode reconhecer outras versões d
 
 ### Como utilizar
 
-1. Baixe o arquivo [barrot-audio.ps1](./barrot-audio.ps1) deste repositório. Abra e confira o código-fonte em texto antes de executá-lo.
+1. Baixe o arquivo `barrot-audio.ps1` da [release mais recente](https://github.com/matheussantosdsgn/barrot-bluetooth-audio-fix/releases/latest) (em **Assets**). O [código-fonte](./barrot-audio.ps1) também está disponível no repositório. Abra e confira o script baixado em texto antes de executá-lo.
 2. Abra o **Windows PowerShell como administrador** e navegue até a pasta em que salvou o arquivo. Por exemplo:
 
    ```powershell
@@ -371,6 +464,99 @@ reg.exe import "C:\caminho\para\seu\BARROT-backup.reg"
 Substitua o caminho do exemplo pelo caminho *exato* exibido pelo script. Reconecte o adaptador após a restauração.
 
 Cada backup restaura apenas os valores afetados naquela execução, incluindo a exclusão dos parâmetros que não existiam antes. Para desfazer uma sequência de alterações individuais, restaure os backups relevantes em ordem cronológica inversa ou utilize um backup que inclua todos os valores afetados.
+
+### Alternativa manual (usuários avançados)
+
+<details>
+<summary>Ver instruções manuais pelo PowerShell — sem baixar o script</summary>
+
+O script é o método recomendado. Os comandos manuais abaixo **não** verificam assinaturas binárias, validam os valores informados nem criam automaticamente um backup apenas dos valores afetados. Eles se baseiam nas alterações investigadas no UGREEN CM748 com `brbtusb_54.sys` (pacote de driver 17.55.6.566), Windows 11 x64 e Windows PowerShell 5.1. O nome do driver, sozinho, não garante compatibilidade. Não use o método manual para contornar uma verificação de compatibilidade reprovada pelo script.
+
+Abra o **Windows PowerShell como administrador**, com apenas um adaptador USB Bluetooth BARROT conectado. Mantenha a mesma janela do PowerShell aberta durante todo o procedimento.
+
+**1. Identifique o adaptador e o driver (somente leitura).**
+
+```powershell
+Get-PnpDevice -Class Bluetooth -PresentOnly |
+    Where-Object InstanceId -like 'USB\*' |
+    ForEach-Object {
+        Get-PnpDeviceProperty -InstanceId $_.InstanceId -KeyName 'DEVPKEY_Device_LowerFilters'
+    } | Select-Object InstanceId, Data
+```
+
+Localize o identificador USB do adaptador em `InstanceId` e o driver de filtro em `Data`. Os nomes analisados são `brbtusb`, `brbtusb_54` e `brbtusb_60` (consulte a tabela de compatibilidade).
+
+Confira a versão do pacote de driver BARROT no Gerenciador de Dispositivos (aba Driver, caso exiba a BARROT) ou use `pnputil /enum-drivers` para conferir os pacotes de driver instalados. Esse comando pode listar várias versões e, sozinho, não comprova qual está em uso. Se não conseguir confirmar a configuração exata testada, utilize o script.
+
+**2. Confira e faça o backup do Registro antes de alterar.**
+
+```powershell
+$k = 'HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\brbtusb_54\Parameters'
+reg.exe query $k
+$backup = "$env:USERPROFILE\BARROT-manual-$(Get-Date -Format yyyyMMdd-HHmmss-fff).reg"
+reg.exe export $k $backup
+$backup
+```
+
+Anote os valores originais de MBP e AMTU, seus tipos (`REG_DWORD` se existirem) e quais valores não existem. Guarde o arquivo de backup e seu caminho exato. Se a chave não existir, o backup falhar ou um valor existente tiver um tipo inesperado, **pare** e utilize o script. Não prossiga sem um backup bem-sucedido. Diferentemente do backup do script, essa exportação inclui toda a chave Parameters.
+
+**3. Personalize e aplique os limites desejados.**
+
+Altere os números abaixo, se quiser, respeitando os intervalos da tabela anterior: SBC de 2 a 76 (exceto 30), AAC e aptX Classic de 400 a 885 bytes cada. São limites experimentais, não bitrates garantidos.
+
+```powershell
+$SBC = 76
+$AAC = 885
+$AptX = 885
+```
+
+Execute apenas a(s) linha(s) correspondente(s) às configurações que deseja alterar:
+
+```powershell
+reg.exe add $k /v MBP /t REG_DWORD /d $SBC /f
+reg.exe add $k /v AMTU /t REG_DWORD /d ($AAC + ($AptX * 65536)) /f
+```
+
+A primeira linha altera apenas o SBC. A segunda grava **ambos** os limites de AAC e aptX Classic. Para alterar apenas um desses codecs, leia primeiro o AMTU existente do tipo `REG_DWORD` e separe os dois campos:
+
+```powershell
+$current = [BitConverter]::ToUInt32([BitConverter]::GetBytes([int](Get-ItemPropertyValue -LiteralPath "Registry::$k" -Name AMTU)), 0)
+$AAC = [int]($current -band 65535)
+$AptX = [int](($current -shr 16) -band 65535)
+"AAC: $AAC bytes; aptX: $AptX bytes"
+```
+
+Altere apenas a variável desejada e execute novamente a linha do AMTU, preservando o outro campo. Se o AMTU não existir ou algum campo estiver fora do intervalo informado, defina ambos os valores explicitamente ou utilize o script.
+
+Confira se cada comando executado foi concluído com sucesso e consulte novamente os valores gravados:
+
+```powershell
+reg.exe query $k
+```
+
+Retire e reconecte o adaptador USB e teste o áudio. Se ocorrer falha na gravação ou instabilidade na reprodução, restaure o backup.
+
+**4. Restaure as configurações originais, se necessário.**
+
+Na mesma sessão do PowerShell:
+
+```powershell
+reg.exe import $backup
+```
+
+Se tiver fechado o PowerShell, substitua `$backup` pelo caminho exato do arquivo de backup, entre aspas. Importar uma exportação `.reg` restaura os valores que existiam, mas **não** remove valores criados posteriormente. Somente se um parâmetro não existia antes das alterações e você o criou, remova aquele valor específico:
+
+```powershell
+# Execute a linha aplicável somente se o valor não existia originalmente.
+# reg.exe delete $k /v MBP /f
+# reg.exe delete $k /v AMTU /f
+```
+
+Remova o `#` do início apenas da linha aplicável. Se tiver reaberto o PowerShell, defina primeiro `$k` com o mesmo caminho do Registro da etapa 2. Não exclua a chave inteira. Como o backup manual inclui toda a chave, a importação pode restaurar também valores não relacionados que tenham sido alterados desde a criação do backup. Evite outras alterações nesse intervalo.
+
+Confirme os valores originais (ou sua ausência) com `reg.exe query $k` e reconecte o adaptador. O script é preferível para backups seletivos e alterações independentes de cada codec.
+
+</details>
 
 ### Resultados dos testes
 
